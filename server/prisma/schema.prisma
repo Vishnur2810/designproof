@@ -1,0 +1,201 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  TEAM
+  CLIENT
+}
+
+enum ReviewStatus {
+  PENDING_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+  REJECTED
+}
+
+enum FeedbackKind {
+  COMMENT
+  REVISION
+}
+
+enum ActivityType {
+  PROJECT
+  UPLOAD
+  VERSION
+  COMMENT
+  REVISION
+  REPLY
+  ADDRESSED
+  DECISION
+  ACCESS
+}
+
+model User {
+  id            String          @id @default(uuid())
+  name          String
+  email         String          @unique
+  passwordHash  String
+  role          Role            @default(TEAM)
+  isActive      Boolean         @default(true)
+  createdAt     DateTime        @default(now())
+  // Only client accounts belong to a client company.
+  clientId      String?
+  client        Client?         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  access        ProjectAccess[]
+  uploads       Version[]       @relation("UploadedBy")
+  decisions     Version[]       @relation("DecidedBy")
+  feedback      Feedback[]      @relation("FeedbackAuthor")
+  addressed     Feedback[]      @relation("AddressedBy")
+  replies       Reply[]
+  activities    Activity[]
+  notifications Notification[]
+}
+
+model Client {
+  id          String    @id @default(uuid())
+  companyName String
+  contactName String
+  email       String?
+  phone       String?
+  notes       String?
+  isArchived  Boolean   @default(false)
+  isSample    Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  users       User[]
+  projects    Project[]
+}
+
+model Project {
+  id          String          @id @default(uuid())
+  title       String
+  description String?
+  dueDate     DateTime?       @db.Date
+  isArchived  Boolean         @default(false)
+  createdAt   DateTime        @default(now())
+  clientId    String
+  client      Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  access      ProjectAccess[]
+  designs     Design[]
+  activities  Activity[]
+
+  @@index([clientId])
+}
+
+/// A client account sees a project only when a row exists here.
+model ProjectAccess {
+  projectId String
+  userId    String
+  createdAt DateTime @default(now())
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, userId])
+}
+
+model Design {
+  id          String     @id @default(uuid())
+  title       String
+  description String?
+  createdAt   DateTime   @default(now())
+  projectId   String
+  project     Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  versions    Version[]
+  activities  Activity[]
+
+  @@index([projectId])
+}
+
+/// Versions are only ever added, never replaced, so the history stays complete.
+model Version {
+  id           String       @id @default(uuid())
+  number       Int
+  fileName     String
+  mimeType     String
+  size         Int
+  width        Int?
+  height       Int?
+  data         Bytes
+  thumb        Bytes?
+  note         String?
+  status       ReviewStatus @default(PENDING_REVIEW)
+  createdAt    DateTime     @default(now())
+  designId     String
+  design       Design       @relation(fields: [designId], references: [id], onDelete: Cascade)
+  uploadedById String?
+  uploadedBy   User?        @relation("UploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
+  decidedById  String?
+  decidedBy    User?        @relation("DecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt    DateTime?
+  decisionNote String?
+  feedback     Feedback[]
+
+  @@unique([designId, number])
+}
+
+model Feedback {
+  id            String       @id @default(uuid())
+  kind          FeedbackKind
+  body          String
+  /// Position of the pin as a share of the page, 0 to 1. Empty for general feedback.
+  x             Float?
+  y             Float?
+  page          Int          @default(1)
+  createdAt     DateTime     @default(now())
+  versionId     String
+  version       Version      @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  authorId      String?
+  author        User?        @relation("FeedbackAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  addressedAt   DateTime?
+  addressedById String?
+  addressedBy   User?        @relation("AddressedBy", fields: [addressedById], references: [id], onDelete: SetNull)
+  replies       Reply[]
+
+  @@index([versionId])
+}
+
+model Reply {
+  id         String   @id @default(uuid())
+  body       String
+  createdAt  DateTime @default(now())
+  feedbackId String
+  feedback   Feedback @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  authorId   String?
+  author     User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([feedbackId])
+}
+
+model Activity {
+  id        String       @id @default(uuid())
+  type      ActivityType
+  summary   String
+  createdAt DateTime     @default(now())
+  projectId String
+  project   Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  designId  String?
+  design    Design?      @relation(fields: [designId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([projectId, createdAt])
+}
+
+model Notification {
+  id        String       @id @default(uuid())
+  type      ActivityType
+  text      String
+  link      String
+  readAt    DateTime?
+  createdAt DateTime     @default(now())
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}

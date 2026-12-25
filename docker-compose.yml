@@ -1,0 +1,16 @@
+# Local PostgreSQL for development: docker compose up -d
+services:
+  db:
+    image: postgres:18-alpine
+    container_name: designproof-db
+    environment:
+      POSTGRES_USER: designproof
+      POSTGRES_PASSWORD: designproof
+      POSTGRES_DB: designproof
+    ports:
+      - "127.0.0.1:5441:5432"
+    volumes:
+      - designproof-db:/var/lib/postgresql
+volumes:
+  designproof-db:
+    name: designproof-db
