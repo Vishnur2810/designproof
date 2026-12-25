@@ -2,6 +2,8 @@
 
 DesignProof is where a design team and its clients review work together. The team uploads a design, the client marks spots on it and asks for changes, and every version keeps its own feedback and decision. It was built for the BASIXERA TECH web development internship, assignment 02.
 
+**Live demo:** https://designproof.onrender.com. Select **View as client** or **View as team**. The first visit can take about a minute while the free server wakes up.
+
 ![Review page](docs/review.png)
 
 ## What it does
